@@ -1,0 +1,3 @@
+user default off nopass nocommands
+user admin on >SuperSecret123 ~* +@all
+user go_todo_api on >12345678 ~* +@write +@read +@hash +@string +@list +@set +@sortedset +@pubsub +@connection

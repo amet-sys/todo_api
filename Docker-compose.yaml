@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  app:
+    build: ./
+    ports:
+      - "8000:8000"
+    image: todo_api:1.0
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - app-network  
+    environment:
+      MYSQL_DATABASE_URL: "todo_api:12345678@tcp(mysql:3306)/todo_api_db?charset=utf8mb4&parseTime=True"
+      REDIS_DATABASE_URL: "redis:6379"
+      REDIS_USER: "go_todo_api"
+      REDIS_USER_PASSWORD: "12345678"
+      JWT_SECRET: "123456789"
+    
+  mysql:
+    image: mysql:8.0-debian
+    ports: 
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: 12345678
+      MYSQL_DATABASE: todo_api_db
+      MYSQL_USER: todo_api
+      MYSQL_PASSWORD: 12345678
+      MYSQLD_OPTS: "--bind-address=0.0.0.0"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - app-network    
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"] 
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8.4.0
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+      - ./redis/users.acl:/etc/redis/users.acl:ro
+    command: redis-server --appendonly yes --aclfile /etc/redis/users.acl 
+    networks:
+      - app-network 
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+  
+volumes:
+  mysql_data:
+  redis_data:
+networks:
+  app-network:
+    driver: bridge
