@@ -4,8 +4,10 @@ services:
   app:
     build: ./
     ports:
-      - "8000:8000"
+      - "8080:8080"
     image: todo_api:1.0
+    volumes:
+      - avatars:/app/avatars 
     depends_on:
       mysql:
         condition: service_healthy
@@ -55,10 +57,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 3
-  
+
 volumes:
   mysql_data:
   redis_data:
+  avatars:
 networks:
   app-network:
     driver: bridge

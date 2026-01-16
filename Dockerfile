@@ -7,5 +7,6 @@ FROM alpine:latest
 WORKDIR ./app
 COPY --from=builder ./app/todo_api . 
 COPY ./app/internal/http/templates ./templates
+COPY ./app/internal/infrastructure/database/migrations ./migrations
 EXPOSE 8080
 CMD ["./todo_api"]

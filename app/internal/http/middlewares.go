@@ -9,18 +9,19 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-func (h *Handlers) AuthMiddleware(jwtSecret string) gin.HandlerFunc {
+func (h *Handlers) AuthMiddleware(jwtSecret []byte) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Получаем токен из куки или заголовка
 		tokenString, err := c.Cookie("token")
-		log.Println(tokenString)
 		if err != nil {
+			log.Println("Нет токена")
 			c.Redirect(http.StatusFound, "/") // Перенаправляем на главную
 			c.Abort()
 			return
 		}
 
 		if tokenString == "" {
+			log.Println("Пустой токен")
 			c.Redirect(http.StatusFound, "/") // Перенаправляем на главную
 			c.Abort()
 			return
@@ -35,6 +36,7 @@ func (h *Handlers) AuthMiddleware(jwtSecret string) gin.HandlerFunc {
 		})
 
 		if err != nil || !token.Valid {
+			log.Println("Не валидный токен", err)
 			c.Redirect(http.StatusFound, "/")
 			c.Abort()
 			return

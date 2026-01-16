@@ -39,20 +39,25 @@ func (h *Handlers) Home(c *gin.Context) {
 
 	user, err := h.authed.GetDataFromToken(token)
 	if err != nil {
-		c.HTML(http.StatusOK, "home", "")
+		c.HTML(http.StatusOK, "home", gin.H{
+			"Tasks": []domain.Task{},
+			"User":  user,
+		})
 		return
 	}
 
 	tasks, err := h.task.GetAll(user.UserId)
 	if err != nil || len(tasks) < 1 {
-		c.HTML(http.StatusOK, "home", "")
+		c.HTML(http.StatusOK, "home", gin.H{
+			"Tasks": tasks,
+			"User":  user,
+		})
 		return
 	}
 
-	log.Printf("tasks: %v", tasks)
-
 	c.HTML(http.StatusOK, "home", gin.H{
 		"Tasks": tasks,
+		"User":  user,
 	})
 }
 
@@ -135,6 +140,36 @@ func (h *Handlers) Logout(c *gin.Context) {
 	}
 
 	c.SetCookie("token", "", -1, "/", "localhost", false, true)
+	c.Redirect(http.StatusSeeOther, "/")
+}
+
+func (h *Handlers) UpdateIcon(c *gin.Context) {
+	email := c.Param("email")
+
+	file, err := c.FormFile("avatar")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": err,
+		})
+		return
+	}
+
+	path := "/avatars/" + email + "/" + file.Filename
+	err = c.SaveUploadedFile(file, "."+path)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": err,
+		})
+		return
+	}
+
+	if err = h.authed.UpdateUser(&email, nil, &path); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": err,
+		})
+		return
+	}
+
 	c.Redirect(http.StatusSeeOther, "/")
 }
 

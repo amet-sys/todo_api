@@ -3,8 +3,10 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
+	"time"
 	handlers "todo_api/internal/http"
 	"todo_api/internal/infrastructure/database"
 	"todo_api/internal/infrastructure/hash"
@@ -25,19 +27,17 @@ var (
 )
 
 func main() {
+	router = gin.Default()
+
+	router.Use(CustomLogger())
+
+	gin.SetMode(gin.ReleaseMode)
+
 	mysql_url := os.Getenv("MYSQL_DATABASE_URL")
 	redis_url := os.Getenv("REDIS_DATABASE_URL")
 	redis_user := os.Getenv("REDIS_USER")
 	redis_user_password := os.Getenv("REDIS_USER_PASSWORD")
 	jwt_secret := os.Getenv("JWT_SECRET")
-
-	router = gin.Default()
-
-	gin.SetMode(gin.ReleaseMode)
-
-	// Получаем пути ко всем html
-	paths, _ := FindFilesWalkDir()
-	router.LoadHTMLFiles(paths...)
 
 	mysql_db = database.ConnectMySQLDB(mysql_url)
 	redis_db = database.ConnectRedisDB(redis_url, redis_user, redis_user_password)
@@ -55,6 +55,11 @@ func main() {
 
 	h := handlers.HandlersInit(*login, *reg, *authed, *task)
 
+	// Получаем пути ко всем html
+	paths, _ := FindFilesWalkDir()
+	router.LoadHTMLFiles(paths...)
+	router.Static("/avatars", "./avatars")
+
 	router.GET("/", h.Home)
 
 	router.GET("/login", h.Login)
@@ -65,9 +70,10 @@ func main() {
 
 	authGroup := router.Group("/")
 
-	authGroup.Use(h.AuthMiddleware(jwt_secret))
+	authGroup.Use(h.AuthMiddleware([]byte(jwt_secret)))
 	{
 		authGroup.GET("/logout", h.Logout)
+		authGroup.POST("/set-user-icon/:email", h.UpdateIcon)
 
 		authGroup.GET("/create-task", h.CreateTask)
 		authGroup.POST("/create-task", h.CreateTask)
@@ -80,7 +86,9 @@ func main() {
 		authGroup.POST("/update-task-status/:userId/:taskId", h.UpdateTaskFlag)
 	}
 
-	router.Run(":8000")
+	if err := router.Run(":8080"); err != nil {
+		log.Fatalf("can't start server on 8080: %s", err)
+	}
 }
 
 // Получаем все названия и расположение html документов
@@ -122,4 +130,31 @@ func FindFilesWalkDir() ([]string, error) {
 		return nil, fmt.Errorf("ошибка обхода директории: %v", err)
 	}
 	return paths, nil
+}
+
+func CustomLogger() gin.HandlerFunc {
+	return gin.LoggerWithConfig(gin.LoggerConfig{
+		Formatter: func(param gin.LogFormatterParams) string {
+			var statusColor, methodColor, resetColor string
+			if param.IsOutputColor() {
+				statusColor = param.StatusCodeColor()
+				methodColor = param.MethodColor()
+				resetColor = param.ResetColor()
+			}
+
+			if param.Latency > time.Minute {
+				param.Latency = param.Latency.Truncate(time.Second)
+			}
+
+			return fmt.Sprintf("%s %3d %s| %13v | %15s |%s %-7s %s %#v\n%s",
+				statusColor, param.StatusCode, resetColor,
+				param.Latency,
+				param.ClientIP,
+				methodColor, param.Method, resetColor,
+				param.Path,
+				param.ErrorMessage,
+			)
+		},
+		Output: gin.DefaultWriter,
+	})
 }
